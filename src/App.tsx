@@ -14,7 +14,6 @@ import {
 import {
   type Booking,
   type Minutes,
-  type Verdict,
   checkAvailability,
   fmt,
   inputValueToMinutes,

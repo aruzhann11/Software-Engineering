@@ -34,12 +34,16 @@ export const minutesToInputValue = (m: Minutes): string => {
   return `${h.toString().padStart(2, '0')}:${min.toString().padStart(2, '0')}`;
 };
 
+const TIME_INPUT_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
 export const inputValueToMinutes = (v: string): Minutes | null => {
-  if (!v) return null;
+  if (!TIME_INPUT_RE.test(v)) return null;
   const [h, m] = v.split(':').map(Number);
-  if (Number.isNaN(h) || Number.isNaN(m)) return null;
   return h * 60 + m;
 };
+
+const isValidMinutes = (m: Minutes): boolean =>
+  Number.isFinite(m) && m >= 0;
 
 export interface RuleContext {
   start: Minutes;
@@ -57,7 +61,7 @@ export interface AvailabilityRule {
 const pendingIfMissingTimes: AvailabilityRule = {
   id: 'pending-missing-times',
   validate: ({ start, end }) => {
-    if (!Number.isNaN(start) && !Number.isNaN(end)) return null;
+    if (isValidMinutes(start) && isValidMinutes(end)) return null;
     return {
       status: 'pending',
       message: 'Enter a start and end time to check availability.',

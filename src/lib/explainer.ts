@@ -39,15 +39,6 @@ export function isValidExplanationText(text: unknown): text is string {
   return sentences.length <= MAX_EXPLANATION_SENTENCES;
 }
 
-function isValidExplanationResult(result: unknown): result is { ok: true; explanation: string } {
-  return (
-    typeof result === 'object' &&
-    result !== null &&
-    (result as { ok?: unknown }).ok === true &&
-    isValidExplanationText((result as { explanation?: unknown }).explanation)
-  );
-}
-
 const FRIENDLY_REASON: Record<string, string> = {
   AC1: 'The requested time range is invalid because the end time is not after the start time.',
   AC2: 'The requested start time is not in the future relative to the current campus clock.',

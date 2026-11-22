@@ -226,3 +226,66 @@ describe('input value converters', () => {
     expect(inputValueToMinutes('ab:cd')).toBeNull();
   });
 });
+
+describe('inputValueToMinutes — hardened rejection', () => {
+  it('rejects an hour above 23', () => {
+    expect(inputValueToMinutes('25:00')).toBeNull();
+    expect(inputValueToMinutes('24:30')).toBeNull();
+  });
+
+  it('rejects minutes above 59', () => {
+    expect(inputValueToMinutes('10:60')).toBeNull();
+    expect(inputValueToMinutes('10:99')).toBeNull();
+  });
+
+  it('rejects negative time strings', () => {
+    expect(inputValueToMinutes('-01:00')).toBeNull();
+  });
+
+  it('rejects extra colons and wrong segment counts', () => {
+    expect(inputValueToMinutes('10:30:45')).toBeNull();
+    expect(inputValueToMinutes('1030')).toBeNull();
+    expect(inputValueToMinutes('10:3')).toBeNull();
+  });
+
+  it('rejects non-numeric segments', () => {
+    expect(inputValueToMinutes('1a:30')).toBeNull();
+    expect(inputValueToMinutes('10:3b')).toBeNull();
+  });
+
+  it('accepts boundary values 00:00 and 23:59', () => {
+    expect(inputValueToMinutes('00:00')).toBe(0);
+    expect(inputValueToMinutes('23:59')).toBe(23 * 60 + 59);
+  });
+});
+
+describe('checkAvailability — non-finite and negative minute inputs', () => {
+  it('returns pending for Infinity start', () => {
+    expect(checkAvailability(Infinity, 780, NOW, false, BASE_BOOKINGS).status).toBe('pending');
+  });
+
+  it('returns pending for -Infinity end', () => {
+    expect(checkAvailability(720, -Infinity, NOW, false, BASE_BOOKINGS).status).toBe('pending');
+  });
+
+  it('returns pending for negative start minutes', () => {
+    expect(checkAvailability(-60, 780, NOW, false, BASE_BOOKINGS).status).toBe('pending');
+  });
+
+  it('returns pending for negative end minutes', () => {
+    expect(checkAvailability(720, -30, NOW, false, BASE_BOOKINGS).status).toBe('pending');
+  });
+
+  it('returns pending for NaN inputs (previous behavior preserved)', () => {
+    expect(checkAvailability(NaN, 780, NOW, false, BASE_BOOKINGS).status).toBe('pending');
+  });
+
+  it('pending verdict for non-finite inputs has empty details and guiding message', () => {
+    const v = checkAvailability(Infinity, Infinity, NOW, false, BASE_BOOKINGS);
+    expect(v.status).toBe('pending');
+    if (v.status === 'pending') {
+      expect(v.details).toEqual([]);
+      expect(v.message).toContain('Enter');
+    }
+  });
+});

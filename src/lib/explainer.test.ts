@@ -3,7 +3,6 @@ import { checkAvailability, type Minutes } from './availability';
 import {
   type ExplanationInput,
   MAX_EXPLANATION_LENGTH,
-  MAX_EXPLANATION_SENTENCES,
   MockExplanationAdapter,
   isValidExplanationInput,
   isValidExplanationText,
