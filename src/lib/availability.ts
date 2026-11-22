@@ -41,31 +41,48 @@ export const inputValueToMinutes = (v: string): Minutes | null => {
   return h * 60 + m;
 };
 
-export function checkAvailability(
-  start: Minutes,
-  end: Minutes,
-  now: Minutes,
-  blocked: boolean,
-  bookings: Booking[]
-): Verdict {
-  if (Number.isNaN(start) || Number.isNaN(end)) {
+export interface RuleContext {
+  start: Minutes;
+  end: Minutes;
+  now: Minutes;
+  blocked: boolean;
+  bookings: Booking[];
+}
+
+export interface AvailabilityRule {
+  id: string;
+  validate(ctx: RuleContext): Verdict | null;
+}
+
+const pendingIfMissingTimes: AvailabilityRule = {
+  id: 'pending-missing-times',
+  validate: ({ start, end }) => {
+    if (!Number.isNaN(start) && !Number.isNaN(end)) return null;
     return {
       status: 'pending',
       message: 'Enter a start and end time to check availability.',
       details: [],
     };
-  }
+  },
+};
 
-  if (start >= end) {
+const rejectInvalidRange: AvailabilityRule = {
+  id: 'AC1',
+  validate: ({ start, end }) => {
+    if (start < end) return null;
     return {
       status: 'unavailable',
       message: 'End time must be after start time.',
       reason: 'AC1 — Invalid time range',
       details: ['The end time you chose is not later than the start time.'],
     };
-  }
+  },
+};
 
-  if (start <= now) {
+const rejectPastStart: AvailabilityRule = {
+  id: 'AC2',
+  validate: ({ start, now }) => {
+    if (start > now) return null;
     return {
       status: 'unavailable',
       message: `Start time must be after the current time (${fmt(now)}).`,
@@ -76,10 +93,14 @@ export function checkAvailability(
         'Pick a start time that is strictly later than now.',
       ],
     };
-  }
+  },
+};
 
-  const duration = end - start;
-  if (duration > MAX_BOOKING_DURATION) {
+const rejectOverDuration: AvailabilityRule = {
+  id: 'AC3',
+  validate: ({ start, end }) => {
+    const duration = end - start;
+    if (duration <= MAX_BOOKING_DURATION) return null;
     return {
       status: 'unavailable',
       message: `Booking length is ${duration} min. Maximum allowed is ${MAX_BOOKING_DURATION} min.`,
@@ -89,9 +110,13 @@ export function checkAvailability(
         'Split a longer session into multiple back-to-back bookings.',
       ],
     };
-  }
+  },
+};
 
-  if (blocked) {
+const rejectBlockedRoom: AvailabilityRule = {
+  id: 'AC4',
+  validate: ({ blocked }) => {
+    if (!blocked) return null;
     return {
       status: 'unavailable',
       message: 'This room is currently blocked by the facilities office.',
@@ -101,10 +126,14 @@ export function checkAvailability(
         'Contact the campus facilities desk for more information.',
       ],
     };
-  }
+  },
+};
 
-  const overlap = bookings.find((b) => start < b.end && end > b.start);
-  if (overlap) {
+const rejectConflict: AvailabilityRule = {
+  id: 'AC5',
+  validate: ({ start, end, bookings }) => {
+    const overlap = bookings.find((b) => start < b.end && end > b.start);
+    if (!overlap) return null;
     return {
       status: 'unavailable',
       message: `Overlaps with "${overlap.label}" (${fmt(overlap.start)} – ${fmt(
@@ -117,8 +146,32 @@ export function checkAvailability(
         'Touching boundaries are allowed (e.g. starting at 11:00).',
       ],
     };
+  },
+};
+
+export const AVAILABILITY_RULES: readonly AvailabilityRule[] = [
+  pendingIfMissingTimes,
+  rejectInvalidRange,
+  rejectPastStart,
+  rejectOverDuration,
+  rejectBlockedRoom,
+  rejectConflict,
+];
+
+export function checkAvailability(
+  start: Minutes,
+  end: Minutes,
+  now: Minutes,
+  blocked: boolean,
+  bookings: Booking[]
+): Verdict {
+  const ctx: RuleContext = { start, end, now, blocked, bookings };
+  for (const rule of AVAILABILITY_RULES) {
+    const verdict = rule.validate(ctx);
+    if (verdict) return verdict;
   }
 
+  const duration = end - start;
   const touches = bookings.find(
     (b) => start === b.end || end === b.start
   );
