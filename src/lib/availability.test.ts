@@ -65,13 +65,21 @@ describe('checkAvailability — AC2: reject past start time', () => {
 });
 
 describe('checkAvailability — AC3: reject duration > 120 minutes', () => {
-  it('rejects duration of 121 min', () => {
-    const v = checkAvailability(700, 821, NOW, false, BASE_BOOKINGS);
+  it('rejects duration of 121 min with actionable guidance and preserves bookings', () => {
+    const bookings = cloneBookings(BASE_BOOKINGS);
+    const snapshot = cloneBookings(BASE_BOOKINGS);
+
+    const v = checkAvailability(700, 821, NOW, false, bookings);
     expect(v.status).toBe('unavailable');
     if (v.status === 'unavailable') {
       expect(v.reason).toContain('AC3');
-      expect(v.message).toContain('121');
+      expect(v.message).toContain('121 min');
+      expect(v.message).toContain('1 min over the 120-minute limit');
+      expect(v.message).toContain('01:40 PM');
+      expect(v.details.some((d) => d.includes('Allowed range: 1 to 120 min'))).toBe(true);
     }
+
+    expect(bookings).toEqual(snapshot);
   });
 
   it('accepts duration of exactly 120 min', () => {
