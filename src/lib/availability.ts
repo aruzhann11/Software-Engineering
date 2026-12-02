@@ -99,18 +99,19 @@ const rejectPastStart: AvailabilityRule = {
     };
   },
 };
-
 const rejectOverDuration: AvailabilityRule = {
   id: 'AC3',
   validate: ({ start, end }) => {
     const duration = end - start;
     if (duration <= MAX_BOOKING_DURATION) return null;
+    const overBy = duration - MAX_BOOKING_DURATION;
     return {
       status: 'unavailable',
-      message: `Booking length is ${duration} min. Maximum allowed is ${MAX_BOOKING_DURATION} min.`,
+      message: `Requested duration is ${duration} min (${overBy} min over the ${MAX_BOOKING_DURATION}-minute limit). Please shorten the booking to ${MAX_BOOKING_DURATION} min or less (e.g., end by ${fmt(start + MAX_BOOKING_DURATION)}).`,
       reason: 'AC3 — Exceeds maximum duration',
       details: [
         `Requested: ${fmt(start)} → ${fmt(end)} (${duration} min)`,
+        `Allowed range: 1 to ${MAX_BOOKING_DURATION} min (latest end time: ${fmt(start + MAX_BOOKING_DURATION)}).`,
         'Split a longer session into multiple back-to-back bookings.',
       ],
     };
